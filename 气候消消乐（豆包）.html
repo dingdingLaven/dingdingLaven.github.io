@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>气候消消乐 - 学习气候知识的小游戏</title>
+    <!-- 引入Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    
+    <!-- 配置Tailwind自定义颜色 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        name: '#60A5FA',    // 气候名称卡片颜色（浅蓝色）
+                        feature: '#2563EB', // 气候特点卡片颜色（深蓝色）
+                        selected: '#F97316',// 选中状态颜色（橙色）
+                        background: '#F0F9FF', // 页面背景色
+                    },
+                    boxShadow: {
+                        'card': '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+                        'card-hover': '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
+                        'card-selected': '0 0 0 3px rgba(249, 115, 22, 0.5), 0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- 自定义工具类 -->
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .card-transition {
+                transition: all 0.3s ease;
+            }
+            .fade-out {
+                animation: fadeOut 0.5s ease-out forwards;
+            }
+            .bounce-in {
+                animation: bounceIn 0.5s ease-out;
+            }
+            @keyframes fadeOut {
+                from { opacity: 1; transform: scale(1); }
+                to { opacity: 0; transform: scale(0.8); }
+            }
+            @keyframes bounceIn {
+                0% { transform: scale(0.8); opacity: 0; }
+                50% { transform: scale(1.2); opacity: 1; }
+                100% { transform: scale(1); opacity: 1; }
+            }
+        }
+    </style>
+</head>
+<body class="bg-background min-h-screen font-sans text-gray-800">
+    <div class="container mx-auto px-4 py-8 max-w-4xl">
+        <!-- 游戏标题 -->
+        <header class="text-center mb-8">
+            <h1 class="text-[clamp(1.8rem,5vw,2.5rem)] font-bold text-feature mb-2 flex items-center justify-center">
+                <i class="fa fa-cloud text-selected mr-3"></i>气候消消乐
+            </h1>
+            <p class="text-gray-600 text-lg">匹配气候类型与特点，轻松学习地理知识！</p>
+        </header>
+        
+        <!-- 游戏控制区 -->
+        <div class="flex flex-wrap justify-between items-center gap-4 mb-8">
+            <!-- 计时器 -->
+            <div class="bg-white rounded-lg shadow-card px-5 py-3 flex items-center">
+                <i class="fa fa-clock-o text-selected mr-2 text-xl"></i>
+                <span class="text-gray-700 font-medium">当前用时：</span>
+                <span id="timer" class="ml-2 font-bold text-feature text-xl">00:00</span>
+            </div>
+            
+            <!-- 功能按钮 -->
+            <div class="flex gap-4">
+                <button id="startBtn" class="bg-selected hover:bg-orange-600 text-white font-bold py-3 px-6 rounded-lg shadow-card card-transition flex items-center">
+                    <i class="fa fa-play mr-2"></i>开始游戏
+                </button>
+                <button id="resetBtn" class="bg-feature hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg shadow-card card-transition flex items-center" disabled>
+                    <i class="fa fa-refresh mr-2"></i>重置
+                </button>
+            </div>
+        </div>
+        
+        <!-- 游戏核心区域 -->
+        <div class="relative">
+            <!-- 4x4游戏网格 -->
+            <div id="gameBoard" class="grid grid-cols-4 gap-4 mb-8">
+                <!-- 卡片将通过JavaScript动态生成 -->
+            </div>
+            
+            <!-- 匹配成功提示 -->
+            <div id="successTip" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-5xl font-bold text-selected opacity-0 pointer-events-none">
+                你真棒！
+            </div>
+            
+            <!-- 游戏完成弹窗 -->
+            <div id="finishModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+                <div class="bg-white rounded-xl shadow-xl p-8 max-w-md w-full mx-4 bounce-in">
+                    <div class="text-center mb-6">
+                        <div class="inline-flex items-center justify-center w-16 h-16 bg-green-100 rounded-full mb-4">
+                            <i class="fa fa-trophy text-yellow-500 text-3xl"></i>
+                        </div>
+                        <h2 class="text-2xl md:text-3xl font-bold text-feature mb-2">恭喜完成所有匹配！</h2>
+                        <p class="text-gray-600 text-lg">你的总用时：</p>
+                        <p id="finalTimer" class="text-selected font-bold text-2xl mt-1">00:00</p>
+                    </div>
+                    <button id="restartBtn" class="w-full bg-selected hover:bg-orange-600 text-white font-bold py-3 px-4 rounded-lg shadow-card card-transition">
+                        再来一局
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 游戏规则说明 -->
+        <div class="bg-white rounded-lg shadow-card p-5 text-gray-600">
+            <h3 class="font-bold text-feature mb-3 flex items-center">
+                <i class="fa fa-info-circle mr-2"></i>游戏规则
+            </h3>
+            <ul class="list-disc list-inside space-y-2">
+                <li>点击"开始游戏"按钮后，计时器启动，可开始匹配</li>
+                <li><strong>首次点击可以选择任意卡片</strong>（气候名称或气候特点）</li>
+                <li>再次点击另一张卡片，如果两者匹配则会同时消失</li>
+                <li>如果不匹配，两张卡片会取消选中状态，可重新选择</li>
+                <li>成功消除所有卡片后，将显示你的总用时</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // 气候数据 - 名称和对应的特点
+        const climates = [
+            { name: "热带雨林气候", feature: "全年高温多雨" },
+            { name: "热带草原气候", feature: "全年高温分干湿两季" },
+            { name: "热带季风气候", feature: "全年高温分旱雨两季" },
+            { name: "温带季风气候", feature: "夏季高温多雨冬季寒冷干燥" },
+            { name: "温带海洋性气候", feature: "全年温和湿润" },
+            { name: "温带大陆性气候", feature: "冬冷夏热全年干燥" },
+            { name: "热带沙漠气候", feature: "全年高温干燥" },
+            { name: "亚热带地中海气候", feature: "夏季高温干燥冬季温和多雨" }
+        ];
+        
+        // 游戏状态变量
+        let gameStarted = false;
+        let timerInterval = null;
+        let seconds = 0;
+        let firstCard = null;
+        let matchedPairs = 0;
+        let isProcessing = false;
+        
+        // DOM元素
+        const gameBoard = document.getElementById('gameBoard');
+        const startBtn = document.getElementById('startBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const timerDisplay = document.getElementById('timer');
+        const successTip = document.getElementById('successTip');
+        const completionMessage = document.getElementById('finishModal');
+        const finalTimeDisplay = document.getElementById('finalTimer');
+        const playAgainBtn = document.getElementById('restartBtn');
+        
+        // 初始化游戏板
+        function initializeGame() {
+            // 清空游戏板
+            gameBoard.innerHTML = '';
+            
+            // 重置游戏状态
+            firstCard = null;
+            matchedPairs = 0;
+            isProcessing = false;
+            
+            // 创建卡片数据数组
+            let cardData = [];
+            
+            // 添加气候名称和特点到卡片数据
+            climates.forEach(climate => {
+                cardData.push({
+                    text: climate.name,
+                    type: 'name',
+                    pairText: climate.feature
+                });
+                cardData.push({
+                    text: climate.feature,
+                    type: 'feature',
+                    pairText: climate.name
+                });
+            });
+            
+            // 随机打乱卡片顺序
+            cardData.sort(() => Math.random() - 0.5);
+            
+            // 创建卡片元素
+            cardData.forEach((card, index) => {
+                const cardElement = document.createElement('div');
+                cardElement.className = `aspect-square rounded-xl shadow-card flex items-center justify-center p-3 card-transition cursor-pointer
+                                       ${card.type === 'name' ? 'bg-name text-white' : 'bg-feature text-white'}`;
+                cardElement.dataset.id = index;
+                cardElement.dataset.type = card.type;
+                cardElement.dataset.pairText = card.pairText;
+                cardElement.dataset.text = card.text;
+                
+                // 卡片内容
+                cardElement.innerHTML = `
+                    <span class="text-center text-sm font-medium">${card.text}</span>
+                `;
+                
+                // 添加点击事件
+                cardElement.addEventListener('click', () => handleCardClick(cardElement));
+                
+                gameBoard.appendChild(cardElement);
+            });
+        }
+        
+        // 处理卡片点击
+        function handleCardClick(card) {
+            // 如果游戏未开始、正在处理中或卡片已匹配，则不响应点击
+            if (!gameStarted || isProcessing || card.classList.contains('matched')) {
+                return;
+            }
+            
+            // 点击已选中的卡片 - 取消选中
+            if (firstCard && firstCard.dataset.id === card.dataset.id) {
+                firstCard.classList.remove('shadow-card-selected', 'ring-2', 'ring-selected', 'scale-105');
+                firstCard = null;
+                return;
+            }
+            
+            // 第一次点击 - 可以是任意类型
+            if (!firstCard) {
+                firstCard = card;
+                card.classList.add('shadow-card-selected', 'ring-2', 'ring-selected', 'scale-105');
+                return;
+            } 
+            // 第二次点击 - 必须是不同的卡片
+            else if (firstCard.dataset.id !== card.dataset.id) {
+                isProcessing = true;
+                
+                // 选中第二张卡片
+                card.classList.add('shadow-card-selected', 'ring-2', 'ring-selected', 'scale-105');
+                
+                // 检查是否匹配
+                const isMatch = firstCard.dataset.pairText === card.dataset.text;
+                
+                if (isMatch) {
+                    // 匹配成功
+                    setTimeout(() => {
+                        // 标记为已匹配并设置为透明消失
+                        firstCard.classList.add('matched', 'fade-out', 'pointer-events-none');
+                        card.classList.add('matched', 'fade-out', 'pointer-events-none');
+                        
+                        // 移除选中状态
+                        firstCard.classList.remove('shadow-card-selected', 'ring-2', 'ring-selected', 'scale-105');
+                        card.classList.remove('shadow-card-selected', 'ring-2', 'ring-selected', 'scale-105');
+                        
+                        // 显示成功提示
+                        showSuccessMessage();
+                        
+                        // 重置选中的卡片
+                        firstCard = null;
+                        
+                        // 增加已匹配对数
+                        matchedPairs++;
+                        
+                        // 检查游戏是否完成（共8对）
+                        if (matchedPairs === 8) {
+                            endGame();
+                        }
+                        
+                        isProcessing = false;
+                    }, 500);
+                } else {
+                    // 匹配失败
+                    setTimeout(() => {
+                        // 移除选中状态
+                        firstCard.classList.remove('shadow-card-selected', 'ring-2', 'ring-selected', 'scale-105');
+                        card.classList.remove('shadow-card-selected', 'ring-2', 'ring-selected', 'scale-105');
+                        
+                        // 重置选中的卡片
+                        firstCard = null;
+                        
+                        isProcessing = false;
+                    }, 800);
+                }
+            }
+        }
+        
+        // 显示"你真棒"提示
+        function showSuccessMessage() {
+            successTip.classList.add('bounce-in', 'opacity-100');
+            
+            setTimeout(() => {
+                successTip.classList.remove('bounce-in', 'opacity-100');
+            }, 500);
+        }
+        
+        // 开始游戏
+        function startGame() {
+            if (gameStarted) return;
+            
+            gameStarted = true;
+            startBtn.disabled = true;
+            startBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            resetBtn.disabled = false;
+            resetBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            
+            // 开始计时
+            seconds = 0;
+            updateTimer();
+            timerInterval = setInterval(() => {
+                seconds++;
+                updateTimer();
+            }, 1000);
+            
+            // 重置所有卡片状态
+            document.querySelectorAll('#gameBoard > div').forEach(card => {
+                card.classList.remove('matched', 'fade-out', 'pointer-events-none', 'shadow-card-selected', 'ring-2', 'ring-selected', 'scale-105');
+            });
+        }
+        
+        // 重置游戏
+        function resetGame() {
+            // 停止计时器
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            
+            gameStarted = false;
+            seconds = 0;
+            updateTimer();
+            
+            // 重新初始化游戏板
+            initializeGame();
+            
+            // 更新按钮状态
+            startBtn.disabled = false;
+            startBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            resetBtn.disabled = true;
+            resetBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            
+            // 隐藏完成消息
+            completionMessage.classList.add('hidden');
+        }
+        
+        // 结束游戏
+        function endGame() {
+            // 停止计时器
+            clearInterval(timerInterval);
+            timerInterval = null;
+            
+            // 显示完成消息
+            finalTimeDisplay.textContent = formatTime(seconds);
+            completionMessage.classList.remove('hidden');
+        }
+        
+        // 更新计时器显示
+        function updateTimer() {
+            timerDisplay.textContent = formatTime(seconds);
+        }
+        
+        // 格式化时间为MM:SS格式
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+        
+        // 事件监听器
+        startBtn.addEventListener('click', startGame);
+        resetBtn.addEventListener('click', resetGame);
+        playAgainBtn.addEventListener('click', () => {
+            completionMessage.classList.add('hidden');
+            resetGame();
+        });
+        
+        // 初始化游戏
+        initializeGame();
+    </script>
+</body>
+</html>
